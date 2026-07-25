@@ -10,10 +10,11 @@ export const attributionVersion = "v2";
 export const dataSuffix = normalizeDataSuffix(process.env.NEXT_PUBLIC_DATA_SUFFIX);
 
 function normalizeDataSuffix(value?: string): `0x${string}` {
-  if (!value || value === "[Encoded String]") {
+  const normalized = value?.trim();
+  if (!normalized || normalized === "[Encoded String]") {
     return Attribution.toDataSuffix({ codes: [builderCode] }) as `0x${string}`;
   }
-  return value.startsWith("0x") ? (value as `0x${string}`) : (`0x${value}` as `0x${string}`);
+  return normalized.startsWith("0x") ? (normalized as `0x${string}`) : (`0x${normalized}` as `0x${string}`);
 }
 
 export function referrerFromSearch(searchParams: URLSearchParams) {
