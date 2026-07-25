@@ -3,19 +3,19 @@
 import { useMemo, useState } from "react";
 import { Archive, CheckCircle2, Heart, Radio, Send, Signal, Sparkles } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
-import { zeroAddress, type Address } from "viem";
+import { concatHex, encodeFunctionData, zeroAddress, type Address } from "viem";
 import {
   useAccount,
   useChainId,
   usePublicClient,
   useReadContract,
   useReadContracts,
+  useSendTransaction,
   useSwitchChain,
-  useWriteContract,
 } from "wagmi";
 import { basePulseAbi } from "@/lib/basePulseAbi";
 import { attributionDataSuffix } from "@/lib/wagmi";
-import { chainId, contractAddress, dataSuffix, referrerFromSearch, shortAddress } from "@/lib/env";
+import { attributionVersion, builderCode, chainId, contractAddress, dataSuffix, referrerFromSearch, shortAddress } from "@/lib/env";
 import { WalletButtons } from "@/components/WalletButtons";
 import { normalizePulse, normalizeUserStats, safeBigInt, type NormalizedPulse } from "@/lib/normalizeOnchain";
 
@@ -108,7 +108,7 @@ export default function Home() {
   const activeChainId = useChainId();
   const publicClient = usePublicClient();
   const { switchChainAsync } = useSwitchChain();
-  const { writeContractAsync } = useWriteContract();
+  const { sendTransactionAsync } = useSendTransaction();
   const [text, setText] = useState("");
   const [statusType, setStatusType] = useState(0);
   const [error, setError] = useState("");
@@ -194,6 +194,27 @@ export default function Home() {
     if (!publicClient) throw new Error("Network client is unavailable");
   }
 
+  async function sendAttributedCall({
+    functionName,
+    args,
+  }:
+    | { functionName: "postPulse"; args: readonly [string, number, Address] }
+    | { functionName: "likePulse"; args: readonly [bigint] }
+    | { functionName: "confirmPulse"; args: readonly [bigint] }
+    | { functionName: "archivePulse"; args: readonly [bigint, boolean] }) {
+    const callData = encodeFunctionData({
+      abi: basePulseAbi,
+      functionName,
+      args,
+    });
+    const data = concatHex([callData, attributionDataSuffix]);
+    return sendTransactionAsync({
+      to: configuredAddress(),
+      data,
+      value: 0n,
+    });
+  }
+
   async function runWrite(action: () => Promise<`0x${string}`>, success: string) {
     try {
       setBusy(true);
@@ -221,12 +242,9 @@ export default function Home() {
     }
     await runWrite(
       () =>
-        writeContractAsync({
-          address: configuredAddress(),
-          abi: basePulseAbi,
+        sendAttributedCall({
           functionName: "postPulse",
           args: [text.trim(), statusType, referrer],
-          dataSuffix: attributionDataSuffix,
         }),
       "Pulse broadcasted"
     );
@@ -237,12 +255,9 @@ export default function Home() {
   function likePulse(id: bigint) {
     void runWrite(
       () =>
-        writeContractAsync({
-          address: configuredAddress(),
-          abi: basePulseAbi,
+        sendAttributedCall({
           functionName: "likePulse",
           args: [id],
-          dataSuffix: attributionDataSuffix,
         }),
       "Like signal sent"
     );
@@ -251,12 +266,9 @@ export default function Home() {
   function confirmPulse(id: bigint) {
     void runWrite(
       () =>
-        writeContractAsync({
-          address: configuredAddress(),
-          abi: basePulseAbi,
+        sendAttributedCall({
           functionName: "confirmPulse",
           args: [id],
-          dataSuffix: attributionDataSuffix,
         }),
       "Confirm signal sent"
     );
@@ -265,12 +277,9 @@ export default function Home() {
   function archivePulse(id: bigint, archived: boolean) {
     void runWrite(
       () =>
-        writeContractAsync({
-          address: configuredAddress(),
-          abi: basePulseAbi,
+        sendAttributedCall({
           functionName: "archivePulse",
           args: [id, archived],
-          dataSuffix: attributionDataSuffix,
         }),
       archived ? "Pulse archived" : "Pulse restored"
     );
@@ -376,11 +385,17 @@ export default function Home() {
                 </div>
                 <div className="flex justify-between">
                   <dt>Attribution status</dt>
-                  <dd className={dataSuffix === "0x" ? "text-amber-200" : "text-emerald-200"}>{dataSuffix === "0x" ? "Pending" : "Enabled"}</dd>
+                  <dd className={dataSuffix === "0x" ? "text-amber-200" : "text-emerald-200"}>
+                    {dataSuffix === "0x" ? "Pending" : `suffix enabled · ${attributionVersion}`}
+                  </dd>
                 </div>
                 <div className="flex justify-between gap-3">
                   <dt>dataSuffix tail</dt>
                   <dd className="truncate text-cyan-100">{dataSuffix === "0x" ? "Not set" : dataSuffix.slice(-12)}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt>Builder Code</dt>
+                  <dd className="truncate text-cyan-100">{builderCode}</dd>
                 </div>
               </dl>
             </div>

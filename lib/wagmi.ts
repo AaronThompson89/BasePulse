@@ -2,7 +2,7 @@
 
 import { QueryClient } from "@tanstack/react-query";
 import { base } from "wagmi/chains";
-import { createConfig, http } from "wagmi";
+import { cookieStorage, createConfig, createStorage, http } from "wagmi";
 import { coinbaseWallet, injected } from "wagmi/connectors";
 import { dataSuffix } from "@/lib/env";
 import { findWalletProvider } from "@/lib/walletProviders";
@@ -36,6 +36,9 @@ export const wagmiConfig = createConfig({
   chains: [base],
   connectors: [okxConnector, metaMaskConnector, coinbaseConnector],
   ssr: true,
+  storage: createStorage({
+    storage: cookieStorage,
+  }),
   transports: {
     [base.id]: http(),
   },
